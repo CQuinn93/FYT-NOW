@@ -3,7 +3,8 @@
 
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView } from 'react-native';
+import { Text, TextInput } from '@/components/Text';
 import { Badge, Button, C, Card, H2, Label, MacroPills, P, Row } from '@/components/ui';
 import { AIError, parseMeal } from '@/lib/ai';
 import { todayISO } from '@/lib/dates';
@@ -76,7 +77,7 @@ export default function MealBuilder() {
         <Row gap={8}>
           {(['describe', 'saved'] as const).map((t) => (
             <Pressable key={t} onPress={() => setTab(t)} style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: tab === t ? C.card2 : 'transparent', borderWidth: 1, borderColor: tab === t ? C.border : 'transparent' }}>
-              <Text style={{ color: tab === t ? C.text : C.dim, fontWeight: '700' }}>{t === 'describe' ? '✨ Describe' : `Saved meals (${customMeals.length})`}</Text>
+              <Text style={{ color: tab === t ? C.text : C.dim, fontWeight: '700' }}>{t === 'describe' ? 'Describe' : `Saved meals (${customMeals.length})`}</Text>
             </Pressable>
           ))}
         </Row>

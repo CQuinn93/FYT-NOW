@@ -65,8 +65,27 @@ export interface Session {
   distanceKm?: number;
   minutes: number;
   segments?: Segment[];
-  exercises?: { name: string; sets: string }[];
+  exercises?: ExercisePlan[];
   estKcal: number;
+  /** Set when the user rearranged or cancelled this session (see SessionChange). */
+  status?: 'moved' | 'skipped';
+  originalDate?: string;
+  /** Why the plan adjusted this session automatically, e.g. a held long run. */
+  adjustedNote?: string;
+}
+
+/** A user's change to one planned session. Keyed by session id. */
+export interface SessionChange {
+  type: 'moved' | 'skipped';
+  to?: string; // new ISO date when moved (same plan week)
+  at: string; // when the change was made
+}
+
+export interface NotificationSettings {
+  enabled: boolean;
+  workoutTime: string; // 'HH:MM' morning reminder on training days
+  eveningNudge: boolean; // 19:30 reminder if the session isn't done yet
+  checkIns: boolean; // weekly progress-photo reminder
 }
 
 export interface Week {
@@ -125,4 +144,80 @@ export interface DailyTargets extends Macros {
   workoutKcal: number;
   goalAdjust: number;
   steps: number;
+}
+
+/** Weekly progress check-in. Photos are stored on the device. */
+export type Pose = 'front' | 'side' | 'back';
+
+export interface CheckIn {
+  id: string;
+  date: string; // ISO yyyy-mm-dd the photos were taken
+  week: number; // plan week (0 = starting photos taken before the plan begins)
+  photos: Partial<Record<Pose, string>>; // photo refs, resolved with photoUri()
+  weightKg?: number;
+  note?: string;
+}
+
+export interface HealthSettings {
+  connected: boolean; // user granted Apple Health access in FYT
+  connectedAt?: string;
+}
+
+/** Muscle groups, matching free-exercise-db (spaces replaced with underscores). */
+export type Muscle =
+  | 'abdominals'
+  | 'abductors'
+  | 'adductors'
+  | 'biceps'
+  | 'calves'
+  | 'chest'
+  | 'forearms'
+  | 'glutes'
+  | 'hamstrings'
+  | 'lats'
+  | 'lower_back'
+  | 'middle_back'
+  | 'neck'
+  | 'shoulders'
+  | 'quadriceps'
+  | 'traps'
+  | 'triceps';
+
+/** One exercise in a workout, with its target. */
+export interface ExercisePlan {
+  key: string; // unique within its workout (survives swaps so logged sets stay attached)
+  name: string;
+  muscle: Muscle;
+  equipment?: string;
+  sets: number;
+  target: number; // reps, or seconds when measure = 'time'
+  measure: 'reps' | 'time';
+  perSide?: boolean;
+  instructions?: string;
+  images?: string[]; // free-exercise-db image paths
+  dbId?: string;
+}
+
+/** What the user typed for one set. Strings so inputs can be empty/partial. */
+export interface SetEntry {
+  weight: string; // kg (or lb for imperial users); blank for bodyweight
+  value: string; // reps or seconds done
+  done: boolean;
+}
+
+/** The user's version of a strength session: edited exercises + logged sets. */
+export interface WorkoutLog {
+  exercises: ExercisePlan[];
+  sets: Record<string, SetEntry[]>; // by ExercisePlan.key
+  templateId?: string;
+  updatedAt: string;
+}
+
+/** A user-created workout that can replace the planned strength sessions. */
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  exercises: ExercisePlan[];
+  createdAt: string;
+  updatedAt: string;
 }

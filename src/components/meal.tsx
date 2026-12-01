@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Platform, Text, View } from 'react-native';
+import { Alert, Platform, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { C, Row } from './ui';
 import type { Meal } from '@/lib/types';
 

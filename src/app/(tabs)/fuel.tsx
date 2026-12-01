@@ -1,6 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { ItemList, notify } from '@/components/meal';
 import { Badge, Button, C, Card, H2, Label, MacroPills, MacroRow, P, Row } from '@/components/ui';
 import { AIError, generateDayPlan } from '@/lib/ai';
@@ -94,7 +96,7 @@ export default function Fuel() {
         </P>
         <Row>
           <Button small variant="secondary" title="↻ Shuffle" onPress={shuffle} style={{ flex: 1 }} />
-          <Button small title="✨ AI plan my day" onPress={aiPlan} loading={busy} style={{ flex: 1.4 }} />
+          <Button small title="AI plan my day" icon="sparkles" onPress={aiPlan} loading={busy} style={{ flex: 1.4 }} />
         </Row>
       </Card>
 
@@ -108,7 +110,7 @@ export default function Fuel() {
                 <Label>{SLOT_LABEL[slot]}</Label>
                 <Row gap={6}>
                   {e.replaced && <Badge text={e.meal.source === 'custom' ? 'Custom' : 'Your meal'} color={C.carbs} />}
-                  {!e.replaced && e.meal.source === 'ai' && <Badge text="AI" color="#B98CFF" />}
+                  {!e.replaced && e.meal.source === 'ai' && <Badge text="AI" color={C.text} icon="sparkles" />}
                   {!e.replaced && e.meal.source === 'planner' && <Badge text="Suggested" color={C.dim} />}
                 </Row>
               </Row>
@@ -117,7 +119,7 @@ export default function Fuel() {
             </Pressable>
             {expanded && <ItemList meal={e.meal} />}
             <Row>
-              <Button small title={e.eaten ? '✓ Eaten' : 'Mark eaten'} variant={e.eaten ? 'primary' : 'secondary'} onPress={() => setSlot(slot, { eaten: !e.eaten })} style={{ flex: 1 }} />
+              <Button small title={e.eaten ? 'Eaten' : 'Mark eaten'} icon={e.eaten ? 'checkmark' : undefined} variant={e.eaten ? 'primary' : 'secondary'} onPress={() => setSlot(slot, { eaten: !e.eaten })} style={{ flex: 1 }} />
               <Button small variant="secondary" title="Replace" onPress={() => router.push({ pathname: '/meal-builder', params: { date, slot, mode: 'replace' } })} style={{ flex: 1 }} />
               {(e.replaced || e.meal.source === 'ai') && <Button small variant="ghost" title="Reset" onPress={() => resetSlot(slot)} />}
             </Row>
@@ -138,7 +140,7 @@ export default function Fuel() {
               <MacroPills m={m.totals} />
             </View>
             <Pressable onPress={() => removeExtra(m.id)} hitSlop={10}>
-              <Text style={{ color: C.faint, fontSize: 18 }}>✕</Text>
+              <Ionicons name="close" size={20} color={C.faint} />
             </Pressable>
           </Row>
         ))}

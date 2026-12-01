@@ -1,6 +1,8 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
+import { Text } from '@/components/Text';
 import { Badge, C, Card, H2, Label, P, Row } from '@/components/ui';
 import { DAY_SHORT, prettyDate, todayISO, weekday } from '@/lib/dates';
 import { KIND_COLOR, PHASES, weekFor } from '@/lib/plan';
@@ -13,7 +15,7 @@ export default function Train() {
   const [phaseFilter, setPhaseFilter] = useState<string | null>(null);
 
   const completed = useMemo(() => new Set(Object.values(logs).flatMap((l) => l.completed)), [logs]);
-  const allSessions = plan.flatMap((w) => w.sessions);
+  const allSessions = plan.flatMap((w) => w.sessions).filter((s) => s.status !== 'skipped');
   const pastSessions = allSessions.filter((s) => s.date <= today);
   const doneCount = pastSessions.filter((s) => completed.has(s.id)).length;
   const totalKmDone = allSessions.filter((s) => completed.has(s.id)).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
@@ -55,7 +57,7 @@ export default function Train() {
                     flex: 1,
                     height: Math.max(3, (w.totalKm / maxKm) * 70),
                     borderRadius: 2,
-                    backgroundColor: w.week === current?.week ? C.accent : w.phase === 'Foundation' ? '#7CE0A355' : w.cutback ? '#5DB8FF44' : '#5DB8FFAA',
+                    backgroundColor: w.week === current?.week ? C.accent : w.phase === 'Foundation' ? '#22C55E55' : w.cutback ? '#FAFAFA22' : '#FAFAFA66',
                   }}
                 />
               ))}
@@ -64,6 +66,14 @@ export default function Train() {
               <P dim style={{ fontSize: 12 }}>Week 1</P>
               <P dim style={{ fontSize: 12 }}>Race · week {plan.length}</P>
             </Row>
+          </Card>
+          <Card onPress={() => router.push('/my-workouts')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
+            <Ionicons name="barbell-outline" size={20} color={C.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.text, fontSize: 15, fontWeight: '600' }}>My workouts</Text>
+              <Text style={{ color: C.faint, fontSize: 12 }}>Create your own strength sessions</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={C.faint} />
           </Card>
           <Row style={{ flexWrap: 'wrap' }} gap={8}>
             <PhaseChip label="All" active={!phaseFilter} onPress={() => setPhaseFilter(null)} />
@@ -99,15 +109,26 @@ export default function Train() {
             <View style={{ gap: 2 }}>
               {w.sessions.map((s) => {
                 const done = completed.has(s.id);
-                const missed = !done && s.date < today;
+                const skipped = s.status === 'skipped';
+                const missed = !done && !skipped && s.date < today;
                 return (
                   <Pressable key={s.id} onPress={() => router.push(`/workout/${s.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
                     <Text style={{ color: s.date === today ? C.accent : C.dim, width: 34, fontWeight: '700', fontSize: 13 }}>{DAY_SHORT[weekday(s.date)]}</Text>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: KIND_COLOR[s.kind] }} />
-                    <Text style={{ color: missed ? C.faint : C.text, flex: 1, fontSize: 15, textDecorationLine: done ? 'line-through' : 'none' }} numberOfLines={1}>
+                    <Text style={{ color: missed || skipped ? C.faint : C.text, flex: 1, fontSize: 15, textDecorationLine: done || skipped ? 'line-through' : 'none' }} numberOfLines={1}>
                       {s.title}
                     </Text>
-                    <Text style={{ color: done ? C.good : C.faint, fontSize: 13 }}>{done ? '✓' : `${s.minutes}′`}</Text>
+                    {s.status === 'moved' && <Ionicons name="swap-horizontal" size={14} color={C.dim} accessibilityLabel="Moved" />}
+                    {s.adjustedNote && <Ionicons name="pause-circle-outline" size={14} color={C.dim} accessibilityLabel="Held" />}
+                    {done ? (
+                      <Ionicons name="checkmark-circle" size={16} color={C.good} />
+                    ) : skipped ? (
+                      <Text style={{ color: C.faint, fontSize: 12 }}>Cancelled</Text>
+                    ) : missed ? (
+                      <Text style={{ color: C.warn, fontSize: 12, fontWeight: '600' }}>Missed</Text>
+                    ) : (
+                      <Text style={{ color: C.faint, fontSize: 13 }}>{`${s.minutes}′`}</Text>
+                    )}
                   </Pressable>
                 );
               })}

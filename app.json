@@ -7,14 +7,14 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0D1015",
+    "backgroundColor": "#0A0A0A",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.fyt.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0D1015",
+        "backgroundColor": "#0A0A0A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,6 +25,42 @@
       "output": "single",
       "bundler": "metro"
     },
-    "plugins": ["expo-router", "expo-secure-store"]
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0A0A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "FYT reads your steps, weight, heart rate, sleep and activity to personalise your training and calorie targets.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "FYT uses your camera to take your weekly progress photos.",
+          "photosPermission": "FYT lets you choose progress photos from your library.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#22C55E",
+          "enableRemoteNotifications": false
+        }
+      ]
+    ]
   }
 }

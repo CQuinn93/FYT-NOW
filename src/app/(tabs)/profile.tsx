@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Platform, ScrollView, Share, TextInput } from 'react-native';
+import { Alert, Platform, ScrollView, Share } from 'react-native';
+import { ReminderSettings } from '@/components/ReminderSettings';
+import { TextInput } from '@/components/Text';
 import { notify } from '@/components/meal';
 import { Badge, Button, C, Card, H1, H2, Label, P, Row } from '@/components/ui';
 import { DAY_SHORT, prettyDate } from '@/lib/dates';
+import { EXERCISE_DATA_CREDIT } from '@/lib/exercises';
 import { bmr, kgToLb, lbToKg } from '@/lib/nutrition';
 import { defaultPlanStart, raceDate } from '@/lib/plan';
 import { storage } from '@/lib/storage';
@@ -92,15 +95,21 @@ export default function ProfileScreen() {
             small
             variant="secondary"
             title="Restart plan"
-            onPress={() => confirm('Restart plan?', 'Your plan will start again from week 1 next Monday (or this week if it’s early in the week). Logs are kept.', () => saveProfile({ ...profile, planStart: defaultPlanStart() }))}
+            onPress={() => confirm('Restart plan?', 'Your plan restarts from week 1 today, and any rearranged or cancelled sessions are cleared. Logs and check-ins are kept.', () => saveProfile({ ...profile, planStart: defaultPlanStart() }))}
             style={{ flex: 1 }}
           />
         </Row>
       </Card>
 
+      <Label>Reminders</Label>
+      <ReminderSettings />
+
+      <Label>Exercise library</Label>
+      <ExerciseLibraryCard />
+
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
-          <H2>✨ AI assistant</H2>
+          <H2>AI assistant</H2>
           <Badge text={apiKey ? 'Connected' : 'Offline mode'} color={apiKey ? C.good : C.warn} />
         </Row>
         <P dim style={{ fontSize: 14 }}>
@@ -168,5 +177,19 @@ export default function ProfileScreen() {
       </Card>
       <P dim style={{ fontSize: 12, textAlign: 'center' }}>FYT v0.1 · Not medical advice. Check with a doctor before starting a new training programme.</P>
     </ScrollView>
+  );
+}
+
+function ExerciseLibraryCard() {
+  const { customWorkouts } = useStore();
+  return (
+    <Card>
+      <H2>Exercises & workouts</H2>
+      <P dim style={{ fontSize: 14 }}>
+        870+ exercises with step-by-step instructions and images — swap any exercise for one that works the same muscle, or build your own workouts. Works offline.
+      </P>
+      <Button small variant="secondary" title={customWorkouts.length ? `My workouts (${customWorkouts.length})` : 'Create my own workouts'} icon="barbell-outline" onPress={() => router.push('/my-workouts')} />
+      <P dim style={{ fontSize: 12 }}>{EXERCISE_DATA_CREDIT}</P>
+    </Card>
   );
 }

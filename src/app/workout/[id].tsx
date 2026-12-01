@@ -2,19 +2,22 @@
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, Vibration, View } from 'react-native';
+import { ScrollView, Vibration, View } from 'react-native';
+import { RescheduleSheet } from '@/components/RescheduleSheet';
+import { StrengthWorkout } from '@/components/StrengthWorkout';
+import { Text } from '@/components/Text';
 import { Badge, Bar, Button, C, Card, H1, Label, P, Row } from '@/components/ui';
 import { fmtDuration, prettyDate } from '@/lib/dates';
 import { KIND_COLOR } from '@/lib/plan';
 import { useStore } from '@/lib/store';
 
-const INTENSITY_COLOR = { walk: '#7CE0A3', easy: '#5DB8FF', steady: '#FFB547', hard: '#FF6B6B', rest: '#8D98A6' } as const;
+const INTENSITY_COLOR = { walk: '#A3A3A3', easy: '#86EFAC', steady: '#22C55E', hard: '#FAFAFA', rest: '#6B6B6B' } as const;
 
 export default function Workout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { plan, logs, updateDay } = useStore();
   const session = useMemo(() => plan.flatMap((w) => w.sessions).find((s) => s.id === id), [plan, id]);
-  const [checked, setChecked] = useState<number[]>([]);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   // Timer state
   const [running, setRunning] = useState(false);
@@ -118,6 +121,9 @@ export default function Workout() {
       </Row>
       <H1>{session.title}</H1>
       <P dim>{session.description}</P>
+      {session.adjustedNote ? <Badge text="Adjusted" icon="pause-circle-outline" color={C.dim} /> : null}
+      {session.adjustedNote ? <P dim style={{ fontSize: 13 }}>{session.adjustedNote}</P> : null}
+      {session.status === 'moved' && session.originalDate ? <P dim style={{ fontSize: 13 }}>Moved from {prettyDate(session.originalDate)}.</P> : null}
       <Row gap={18}>
         <Stat label="Duration" value={`${session.minutes} min`} />
         {session.distanceKm ? <Stat label="Distance" value={`${session.distanceKm} km`} /> : null}
@@ -127,7 +133,7 @@ export default function Workout() {
       {showTimer && (
         <Card style={{ alignItems: 'center', gap: 14, borderColor: cur ? INTENSITY_COLOR[cur.intensity] + '88' : C.border }}>
           <Label>{finished ? 'Session complete' : running ? 'Now' : elapsed > 0 ? 'Paused' : 'Guided timer'}</Label>
-          <Text style={{ color: cur ? INTENSITY_COLOR[cur.intensity] : C.accent, fontSize: 30, fontWeight: '900' }}>{finished ? '🎉 Nailed it' : cur?.label}</Text>
+          <Text style={{ color: cur ? INTENSITY_COLOR[cur.intensity] : C.accent, fontSize: 30, fontWeight: '900' }}>{finished ? 'Nailed it' : cur?.label}</Text>
           {!finished && <Text style={{ color: C.text, fontSize: 72, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{clock(segLeft)}</Text>}
           {!finished && segments[segIdx + 1] && (
             <P dim>
@@ -170,24 +176,17 @@ export default function Workout() {
         </Card>
       )}
 
-      {session.exercises && (
-        <Card>
-          <Label>Exercises · tap when done</Label>
-          {session.exercises.map((e, i) => {
-            const on = checked.includes(i);
-            return (
-              <Pressable key={e.name} onPress={() => setChecked((c) => (on ? c.filter((x) => x !== i) : [...c, i]))} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
-                <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: on ? C.accent : C.faint, backgroundColor: on ? C.accent : 'transparent' }} />
-                <Text style={{ color: on ? C.dim : C.text, flex: 1, fontSize: 16, textDecorationLine: on ? 'line-through' : 'none' }}>{e.name}</Text>
-                <Text style={{ color: C.dim, fontWeight: '700' }}>{e.sets}</Text>
-              </Pressable>
-            );
-          })}
-          <P dim style={{ fontSize: 13 }}>Rest 60–90 s between sets. Add weight when the last 2 reps feel easy.</P>
-        </Card>
-      )}
+      {session.kind === 'gym' && <StrengthWorkout session={session} />}
 
-      <Button title={done ? '✓ Completed — tap to undo' : 'Mark session complete'} variant={done ? 'secondary' : 'primary'} onPress={markDone} />
+      {session.status === 'skipped' ? (
+        <Button variant="secondary" title="Cancelled — restore or move" icon="arrow-undo-outline" onPress={() => setSheetOpen(true)} />
+      ) : (
+        <>
+          <Button title={done ? 'Completed — tap to undo' : 'Mark session complete'} icon={done ? 'checkmark-circle' : 'checkmark'} variant={done ? 'secondary' : 'primary'} onPress={markDone} />
+          {!done && <Button variant="ghost" title="Rearrange or cancel" icon="calendar-outline" onPress={() => setSheetOpen(true)} />}
+        </>
+      )}
+      <RescheduleSheet session={sheetOpen ? session : null} onClose={() => setSheetOpen(false)} />
     </ScrollView>
   );
 }

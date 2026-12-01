@@ -8,9 +8,10 @@
 // Every 4th-ish week is a cut-back week. Each phase ends with a milestone test.
 // Long runs never jump more than ~10–15% week on week.
 
-import { addDays, nextMonday, todayISO, weekday } from './dates';
+import { addDays, todayISO, weekday } from './dates';
 import { sessionKcal } from './nutrition';
-import type { Ability, Profile, Segment, Session, SessionKind, Week, Weekday } from './types';
+import { fytExercise } from './exercises';
+import type { Ability, ExercisePlan, Muscle, Profile, Segment, Session, SessionChange, SessionKind, Week, Weekday } from './types';
 
 interface PhaseDef {
   key: string;
@@ -66,28 +67,36 @@ const PHASE_FOCUS: Record<string, string[]> = {
 };
 
 // ---- Strength templates (runner-specific injury prevention) -------------------------------
-const GYM_A = [
-  { name: 'Goblet squat', sets: '3 × 10' },
-  { name: 'Reverse lunge', sets: '3 × 8 / leg' },
-  { name: 'Glute bridge (single-leg when easy)', sets: '3 × 12' },
-  { name: 'Standing calf raise', sets: '3 × 15' },
-  { name: 'Plank', sets: '3 × 40 s' },
-];
-const GYM_B = [
-  { name: 'Romanian deadlift', sets: '3 × 8' },
-  { name: 'Step-up', sets: '3 × 10 / leg' },
-  { name: 'Single-leg calf raise (bent knee)', sets: '3 × 12 / leg' },
-  { name: 'Banded lateral walk', sets: '3 × 12 / side' },
-  { name: 'Side plank', sets: '3 × 30 s / side' },
-  { name: 'Dead bug', sets: '3 × 10' },
-];
-const GYM_BODYWEIGHT = [
-  { name: 'Bodyweight squat', sets: '3 × 12' },
-  { name: 'Glute bridge', sets: '3 × 12' },
-  { name: 'Calf raise on a step', sets: '3 × 15' },
-  { name: 'Bird dog', sets: '3 × 8 / side' },
-  { name: 'Plank', sets: '3 × 30 s' },
-];
+// Each entry: name, muscle, sets, target (reps or seconds), measure, per side.
+type Ex = [string, Muscle, number, number, ('reps' | 'time')?, boolean?];
+const build = (prefix: string, list: Ex[]): ExercisePlan[] =>
+  list.map(([name, muscle, sets, target, measure = 'reps', perSide = false], i) => {
+    const info = fytExercise(name);
+    return { key: `${prefix}${i}`, name, muscle, sets, target, measure, perSide, equipment: info?.equipment, instructions: info?.instructions, images: info?.images, dbId: info?.dbId };
+  });
+
+const GYM_A = build('a', [
+  ['Goblet squat', 'quadriceps', 3, 10],
+  ['Reverse lunge', 'quadriceps', 3, 8, 'reps', true],
+  ['Glute bridge', 'glutes', 3, 12],
+  ['Standing calf raise', 'calves', 3, 15],
+  ['Plank', 'abdominals', 3, 40, 'time'],
+]);
+const GYM_B = build('b', [
+  ['Romanian deadlift', 'hamstrings', 3, 8],
+  ['Step-up', 'glutes', 3, 10, 'reps', true],
+  ['Single-leg calf raise (bent knee)', 'calves', 3, 12, 'reps', true],
+  ['Banded lateral walk', 'abductors', 3, 12, 'reps', true],
+  ['Side plank', 'abdominals', 3, 30, 'time', true],
+  ['Dead bug', 'abdominals', 3, 10],
+]);
+const GYM_BODYWEIGHT = build('w', [
+  ['Bodyweight squat', 'quadriceps', 3, 12],
+  ['Glute bridge', 'glutes', 3, 12],
+  ['Calf raise on a step', 'calves', 3, 15],
+  ['Bird dog', 'abdominals', 3, 8, 'reps', true],
+  ['Plank', 'abdominals', 3, 30, 'time'],
+]);
 
 // ---- Builders -------------------------------------------------------------------------------
 
@@ -194,7 +203,7 @@ function gymSession(base: Pick<Draft, 'date' | 'week' | 'phase'>, variant: 'A' |
       ? 'Taper week: 2 sets each, moderate weight. Keep the movement, lose the fatigue.'
       : 'Strong hips, glutes and calves = fewer injuries. Leave 2 reps in the tank on every set.',
     minutes: variant === 'BW' ? 25 : light ? 25 : 40,
-    exercises: light ? ex.map((e) => ({ ...e, sets: e.sets.replace(/^3/, '2') })) : ex,
+    exercises: light ? ex.map((e) => ({ ...e, sets: Math.min(e.sets, 2) })) : ex,
   };
 }
 
@@ -210,9 +219,9 @@ function pickGymDays(runDays: Weekday[], longRunDay: Weekday, n: number): Weekda
   return [pool[0], pool[pool.length - 1]].filter((d, i, a) => d !== undefined && a.indexOf(d) === i) as Weekday[];
 }
 
+/** Plans can start on any day; by default, today. */
 export function defaultPlanStart(): string {
-  const t = todayISO();
-  return weekday(t) <= 2 ? addDays(t, -weekday(t)) : nextMonday(t);
+  return todayISO();
 }
 
 export function generatePlan(p: Profile): Week[] {
@@ -223,6 +232,7 @@ export function generatePlan(p: Profile): Week[] {
   const longDay = runDays.includes(p.longRunDay) ? p.longRunDay : runDays[runDays.length - 1];
   const otherDays = runDays.filter((d) => d !== longDay);
   const gymDays = pickGymDays(runDays, longDay, p.gymPerWeek);
+  const startWd = weekday(p.planStart);
   const n = runDays.length;
 
   for (let pi = entry.phase; pi < PHASES.length; pi++) {
@@ -231,7 +241,9 @@ export function generatePlan(p: Profile): Week[] {
     for (let w = startW; w <= ph.weeks; w++) {
       weekNo++;
       const startDate = addDays(p.planStart, (weekNo - 1) * 7);
-      const dateFor = (d: Weekday) => addDays(startDate, d);
+      // Plan weeks are 7-day blocks from the start date (which can be any weekday);
+      // each session lands on the user's chosen weekday inside its block.
+      const dateFor = (d: Weekday) => addDays(startDate, (d - startWd + 7) % 7);
       const drafts: Draft[] = [];
       let focus = '';
       let cutback = false;
@@ -298,9 +310,77 @@ export function generatePlan(p: Profile): Week[] {
   return weeks;
 }
 
+/** Sessions scheduled for a day (cancelled ones excluded). */
 export function sessionsOn(plan: Week[], date: string): Session[] {
-  for (const w of plan) for (const s of w.sessions) if (s.date === date) return w.sessions.filter((x) => x.date === date);
-  return [];
+  return plan.flatMap((w) => w.sessions.filter((s) => s.date === date && s.status !== 'skipped'));
+}
+
+/**
+ * Apply the user's moves/cancellations to the generated plan, then adapt what follows:
+ * if a long run was cancelled, next week's long run is held at the same distance so
+ * the runner doesn't jump two steps at once.
+ */
+export function applyChanges(plan: Week[], changes: Record<string, SessionChange>): Week[] {
+  if (!Object.keys(changes).length) return plan;
+  const out = plan.map((w) => {
+    const sessions = w.sessions
+      .map((s): Session => {
+        const c = changes[s.id];
+        if (!c) return s;
+        if (c.type === 'skipped') return { ...s, status: 'skipped' };
+        return c.to ? { ...s, date: c.to, originalDate: s.date, status: 'moved' } : s;
+      })
+      .sort((a, b) => a.date.localeCompare(b.date));
+    return { ...w, sessions };
+  });
+  for (let i = 0; i < out.length - 1; i++) {
+    const skippedLong = out[i].sessions.find((s) => s.kind === 'long' && s.status === 'skipped');
+    if (!skippedLong?.distanceKm) continue;
+    const next = out[i + 1];
+    next.sessions = next.sessions.map((s) => {
+      if (s.kind !== 'long' || !s.distanceKm || s.distanceKm <= skippedLong.distanceKm!) return s;
+      const f = skippedLong.distanceKm! / s.distanceKm;
+      const km = skippedLong.distanceKm!;
+      return {
+        ...s,
+        distanceKm: km,
+        title: `Long run ${km} km`,
+        minutes: Math.round(s.minutes * f),
+        estKcal: Math.round(s.estKcal * f),
+        segments: s.segments?.map((g) => ({ ...g, seconds: Math.round(g.seconds * f) })),
+        adjustedNote: `Held at ${km} km because last week’s long run was cancelled — no jumping ahead.`,
+      };
+    });
+  }
+  for (const w of out) w.totalKm = Math.round(w.sessions.filter((s) => s.status !== 'skipped').reduce((a, s) => a + (s.distanceKm ?? 0), 0) * 10) / 10;
+  return out;
+}
+
+export const allSessions = (plan: Week[]) => plan.flatMap((w) => w.sessions);
+
+/**
+ * Days a session can be moved to: later days of the same plan week (from today), skipping
+ * days that already have a run when moving a run (and days with strength when moving strength).
+ */
+export function rescheduleOptions(plan: Week[], session: Session, today: string): { date: string; note: string }[] {
+  const week = plan.find((w) => w.week === session.week);
+  if (!week) return [];
+  const end = addDays(week.startDate, 6);
+  const opts: { date: string; note: string }[] = [];
+  for (let d = today > week.startDate ? today : week.startDate; d <= end; d = addDays(d, 1)) {
+    if (d === session.date) continue;
+    const there = week.sessions.filter((s) => s.date === d && s.status !== 'skipped' && s.id !== session.id);
+    const isGym = session.kind === 'gym';
+    if (there.some((s) => (s.kind === 'gym') === isGym)) continue;
+    opts.push({ date: d, note: there.length ? `With ${there[0].title.toLowerCase()}` : 'Free day' });
+  }
+  return opts;
+}
+
+/** Planned sessions that have passed without being done, cancelled or moved forward. */
+export function missedSessions(plan: Week[], completed: Set<string>, today: string, lookbackDays = 7): Session[] {
+  const from = addDays(today, -lookbackDays);
+  return allSessions(plan).filter((s) => s.date < today && s.date >= from && s.status !== 'skipped' && !completed.has(s.id));
 }
 
 export function weekFor(plan: Week[], date: string): Week | undefined {
@@ -313,13 +393,14 @@ export function raceDate(plan: Week[]): string | undefined {
 }
 
 export const KIND_COLOR: Record<SessionKind, string> = {
-  runwalk: '#7CE0A3',
-  easy: '#7CE0A3',
-  recovery: '#9BB5C9',
-  long: '#5DB8FF',
-  tempo: '#FFB547',
-  intervals: '#FF6B6B',
-  test: '#C6F432',
-  race: '#C6F432',
-  gym: '#B98CFF',
+  // Brand palette: greens for aerobic work, white/greys for intensity and strength.
+  runwalk: '#86EFAC',
+  easy: '#22C55E',
+  recovery: '#737373',
+  long: '#16A34A',
+  tempo: '#D4D4D4',
+  intervals: '#FAFAFA',
+  test: '#22C55E',
+  race: '#22C55E',
+  gym: '#A3A3A3',
 };
